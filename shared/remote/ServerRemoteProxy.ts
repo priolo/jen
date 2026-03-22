@@ -4,7 +4,7 @@ import { Envelope, ENVELOPE_TYPE } from "./RemoteTransport.js"
 
 
 
-export class ServerRemoteProxy<T extends ItemProxy> extends RemoteProxy<T> {
+export class ServerRemoteProxy<T extends ItemProxy=any> extends RemoteProxy<T> {
 
 
 

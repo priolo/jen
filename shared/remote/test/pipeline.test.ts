@@ -8,13 +8,11 @@
  * tra i proxy, simulando la comunicazione WebSocket.
  */
 
-import { ArrayDataProxy } from "../InMemoryProxy.js"
 import { CachedProxy } from "../CachedProxy.js"
-import { ServerRemoteProxy } from "../ServerRemoteProxy.js"
 import { ClientRemoteProxy } from "../ClientRemoteProxy.js"
+import { ArrayDataProxy } from "../InMemoryProxy.js"
 import { RemoteTransport } from "../RemoteTransport.js"
-import { MESSAGE_TYPE } from "../Message.js"
-import { TYPE_JSON_COMMAND } from "../../update.js"
+import { ServerRemoteProxy } from "../ServerRemoteProxy.js"
 
 type Room = { id: string; name: string; revision?: number }
 
@@ -30,13 +28,10 @@ function buildPipeline() {
 		'rooms',
 		new CachedProxy(new ArrayDataProxy(serverSource))
 	)
-
+	
 	// --- client stacks ---
-	const client1Cache = new CachedProxy<Room>(new ArrayDataProxy([]))
-	const client1 = new ClientRemoteProxy<Room>('rooms', 'user-1', client1Cache)
-
-	const client2Cache = new CachedProxy<Room>(new ArrayDataProxy([]))
-	const client2 = new ClientRemoteProxy<Room>('rooms', 'user-2', client2Cache)
+	const client1 = new ClientRemoteProxy<Room>('rooms', 'user-1', new ArrayDataProxy([]))
+	const client2 = new ClientRemoteProxy<Room>('rooms', 'user-2', new ArrayDataProxy([]))
 
 	// --- transport mock ---
 	// client → server
@@ -55,7 +50,7 @@ function buildPipeline() {
 	client2.setTransport(clientTransport)
 	serverProxy.setTransport(serverTransport)
 
-	return { serverProxy, serverSource, client1, client1Cache, client2, client2Cache }
+	return { serverProxy, serverSource, client1, client2 }
 }
 
 describe('Pipeline - integrazione completa', () => {
@@ -63,121 +58,110 @@ describe('Pipeline - integrazione completa', () => {
 	// --- subscribe / snapshot ---
 
 	test('subscribe - il client riceve uno snapshot con i dati corretti', async () => {
-		const { client1 } = buildPipeline()
+		const { serverProxy, client1 } = buildPipeline()
 		client1.subscribe('room-1')
+
 		// il transport è sincrono ma onMessage è async: attendiamo il tick
-		await Promise.resolve()
+		await new Promise (resolve => setTimeout(resolve, 100))
+
 		const item = await client1.load('room-1')
 		expect(item).toBeDefined()
 		expect(item!.name).toBe('General')
+		
+		const serverCacheProxy = serverProxy.getProxy() as CachedProxy<Room>
+		expect(serverCacheProxy.getItem('room-1')).toBeDefined()
 	})
 
-	// test('subscribe - due client ricevono snapshot indipendenti', async () => {
-	// 	const { client1, client1Cache, client2, client2Cache } = buildPipeline()
-	// 	client1.subscribe('room-1')
-	// 	client2.subscribe('room-2')
-	// 	await Promise.resolve()
-	// 	expect(client1Cache.getItem('room-1')).toBeDefined()
-	// 	expect(client2Cache.getItem('room-2')).toBeDefined()
-	// })
+	// --- loadAll ---
 
-	// test('subscribe - client non riceve dati di item a cui non è iscritto', async () => {
-	// 	const { client1, client1Cache } = buildPipeline()
-	// 	client1.subscribe('room-1')
-	// 	await Promise.resolve()
-	// 	expect(client1Cache.getItem('room-2')).toBeUndefined()
-	// })
+	test('loadAll - recupera tutti gli elementi correntemente disponibili sul server', async () => {
+		const { client1, serverSource } = buildPipeline()
+		const items = await client1.loadAll()
+		
+		expect(items).toBeDefined()
+		expect(items.length).toBe(serverSource.length)
+		expect(items[0].id).toBe('room-1')
+	})
 
-	// // --- unsubscribe ---
+	// --- save ---
 
-	// test('unsubscribe - dopo unsubscribe il client non riceve più aggiornamenti', async () => {
-	// 	const { serverProxy, client1 } = buildPipeline()
-	// 	client1.subscribe('room-1')
-	// 	await Promise.resolve()
-	// 	client1.unsubscribe('room-1')
+	test('save - crea/aggiorna un elemento sul server e notifica i client iscritti', async () => {
+		const { client1, client2, serverSource } = buildPipeline()
+		
+		// setup: client2 si iscrive alla nuova stanza che verrà creata
+		client2.subscribe('room-new')
+		await new Promise(resolve => setTimeout(resolve, 50))
+		
+		const newItem: Room = { id: 'room-new', name: 'New Room' }
+		const savedItem = await client1.save(newItem)
+		
+		expect(savedItem).toBeDefined()
+		expect(savedItem.id).toBe('room-new')
+		
+		// check: serverSource deve aver ricevuto l'update
+		const foundOnServer = serverSource.find(r => r.id === 'room-new')
+		expect(foundOnServer).toBeDefined()
+		expect(foundOnServer!.name).toBe('New Room')
+		
+		// wait for ticks
+		await new Promise(resolve => setTimeout(resolve, 50))
+		
+		// check: client2 deve aver ricevuto l'aggiornamento
+		const client2Item = await client2.load('room-new')
+		expect(client2Item).toBeDefined()
+		expect(client2Item!.name).toBe('New Room')
+	})
 
-	// 	// Il server ora non deve inviare nulla a client1 per room-1
-	// 	const sentMessages: any[] = []
-	// 	serverProxy.setTransport({
-	// 		sendMessage: (msg) => sentMessages.push(msg)
-	// 	})
-	// 	;(serverProxy as any).sendMessage({ type: MESSAGE_TYPE.SNAPSHOT, itemId: 'room-1', item: {} })
-	// 	expect(sentMessages.filter(m => m.to === 'user-1')).toHaveLength(0)
-	// })
+	// --- update ---
 
-	// // --- broadcast server → clients ---
+	test('update - aggiorna parzialmente un elemento e notifica i client', async () => {
+		const { client1, client2, serverSource } = buildPipeline()
+		
+		// setup: entrambi i client si iscrivono
+		client1.subscribe('room-1')
+		client2.subscribe('room-1')
+		await new Promise(resolve => setTimeout(resolve, 50))
+		
+		const updatedItem = await client1.update('room-1', [{ type: 'set', path: 'name', value: 'Updated Name' }])
+		expect(updatedItem).toBeDefined()
+		expect(updatedItem!.name).toBe('Updated Name')
+		
+		// check: serverSource deve essere aggiornato
+		const serverItem = serverSource.find(r => r.id === 'room-1')
+		expect(serverItem).toBeDefined()
+		expect(serverItem!.name).toBe('Updated Name')
+		
+		// wait per propagazione a client2
+		await new Promise(resolve => setTimeout(resolve, 50))
+		
+		// check: client2 deve avere il dato aggiornato
+		const client2Item = await client2.load('room-1')
+		expect(client2Item).toBeDefined()
+		expect(client2Item!.name).toBe('Updated Name')
+	})
 
-	// test('il server broadcaster raggiunge solo i client iscritti all\'item', async () => {
-	// 	const { serverProxy, client1Cache, client2Cache } = buildPipeline()
+	// --- delete ---
 
-	// 	// solo client1 si iscrive a room-1
-	// 	serverProxy.addListenerInItem('room-1', 'user-1')
+	test('delete - rimuove un elemento e notifica i client', async () => {
+		const { client1, client2, serverSource } = buildPipeline()
+		
+		// setup: i client si iscrivono alla stanza da eliminare
+		client1.subscribe('room-2')
+		client2.subscribe('room-2')
+		await new Promise(resolve => setTimeout(resolve, 50))
+		
+		const isDeleted = await client1.delete('room-2')
+		expect(isDeleted).toBe(true)
+		
+		// check: serverSource non deve più contenere l'elemento
+		expect(serverSource.find(r => r.id === 'room-2')).toBeUndefined()
+		
+		await new Promise(resolve => setTimeout(resolve, 50))
+		
+		// check: la stanza deve essere stata rimossa dalla cache di client2
+		const client2Item = await client2.load('room-2')
+		expect(client2Item).toBeUndefined()
+	})
 
-	// 	const receivedByClient1: any[] = []
-	// 	const receivedByClient2: any[] = []
 
-	// 	// intercettiamo onMessage dei client per verificare cosa arriva
-	// 	const origOnMsg1 = client1Cache.load.bind(client1Cache)
-	// 	client1Cache.getItem = jest.fn(client1Cache.getItem.bind(client1Cache))
-	// 	client2Cache.getItem = jest.fn(client2Cache.getItem.bind(client2Cache))
-
-	// 	;(serverProxy as any).sendMessage({
-	// 		type: MESSAGE_TYPE.SNAPSHOT,
-	// 		itemId: 'room-1',
-	// 		item: { id: 'room-1', name: 'General' }
-	// 	})
-
-	// 	await Promise.resolve()
-
-	// 	// client1 ha ricevuto lo snapshot (la cache viene aggiornata via create)
-	// 	// verifichiamo indirettamente: solo client1 ha room-1 in cache
-	// 	expect(client2Cache.getItem('room-1')).toBeUndefined()
-	// })
-
-	// // --- pipeline CRUD completa ---
-
-	// test('create sul server → loadAll dal client mostra il nuovo item', async () => {
-	// 	const { serverProxy, client1, client1Cache } = buildPipeline()
-
-	// 	await serverProxy.create({ id: 'room-3', name: 'New Room' })
-
-	// 	// il client fa loadAll direttamente sul server (simulando una chiamata HTTP)
-	// 	const items = await client1.loadAll()
-	// 	expect(items.some(i => i.id === 'room-3')).toBe(true)
-	// })
-
-	// test('delete sul server → item non più disponibile tramite load', async () => {
-	// 	const { serverProxy, client1 } = buildPipeline()
-
-	// 	await serverProxy.delete('room-1')
-	// 	const item = await client1.load('room-1')
-	// 	expect(item).toBeUndefined()
-	// })
-
-	// test('update sul server con SET → valore aggiornato visibile dal client', async () => {
-	// 	const { serverProxy, client1 } = buildPipeline()
-
-	// 	await serverProxy.update('room-1', [
-	// 		{ type: TYPE_JSON_COMMAND.SET, path: 'name', value: 'General Updated' }
-	// 	])
-
-	// 	const item = await client1.load('room-1')
-	// 	expect(item!.name).toBe('General Updated')
-	// })
-
-	// // --- disconnessione simulata ---
-
-	// test('removeListenerInAllItems pulisce il client disconnesso', () => {
-	// 	const { serverProxy } = buildPipeline()
-	// 	serverProxy.addListenerInItem('room-1', 'user-1')
-	// 	serverProxy.addListenerInItem('room-2', 'user-1')
-
-	// 	serverProxy.removeListenerInAllItems('user-1')
-
-	// 	const sent: any[] = []
-	// 	serverProxy.setTransport({ sendMessage: (m) => sent.push(m) })
-	// 	;(serverProxy as any).sendMessage({ type: MESSAGE_TYPE.SNAPSHOT, itemId: 'room-1', item: {} })
-	// 	;(serverProxy as any).sendMessage({ type: MESSAGE_TYPE.SNAPSHOT, itemId: 'room-2', item: {} })
-	// 	expect(sent).toHaveLength(0)
-	// })
 })

@@ -45,7 +45,7 @@ export class CachedProxy<T extends ItemProxy> extends CrudProxy<T> {
 
     async save(item: T): Promise<T> {
         const saved = await this.proxy?.save(item) ?? item
-        this.items.set(saved.id, saved)
+        if (!!saved) this.items.set(saved.id, saved)
         return saved
     }
 
