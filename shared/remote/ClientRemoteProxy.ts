@@ -26,7 +26,7 @@ export class ClientRemoteProxy<T extends ItemProxy> extends RemoteProxy<T> {
 			type: MESSAGE_TYPE.SUBSCRIBE,
 			itemId,
 		}
-		this.sendMessage(message)
+		this.sendMessageToServer(message)
 		return this
 	}
 
@@ -35,7 +35,7 @@ export class ClientRemoteProxy<T extends ItemProxy> extends RemoteProxy<T> {
 			type: MESSAGE_TYPE.UNSUBSCRIBE,
 			itemId,
 		}
-		this.sendMessage(message)
+		this.sendMessageToServer(message)
 		return this
 	}
 
@@ -64,7 +64,7 @@ export class ClientRemoteProxy<T extends ItemProxy> extends RemoteProxy<T> {
 			itemId: null,
 			item,
 		}
-		this.sendMessage(message)
+		this.sendMessageToServer(message)
 		return super.save(item)
 	}
 
@@ -74,7 +74,7 @@ export class ClientRemoteProxy<T extends ItemProxy> extends RemoteProxy<T> {
 			itemId: id,
 			commands,
 		}
-		this.sendMessage(message)
+		this.sendMessageToServer(message)
 		return super.update(id, commands)
 	}
 
@@ -83,7 +83,7 @@ export class ClientRemoteProxy<T extends ItemProxy> extends RemoteProxy<T> {
 			type: MESSAGE_TYPE.DELETE,
 			itemId: id,
 		}
-		this.sendMessage(message)
+		this.sendMessageToServer(message)
 		return super.delete(id)
 	}
 
@@ -99,20 +99,20 @@ export class ClientRemoteProxy<T extends ItemProxy> extends RemoteProxy<T> {
 		switch (message.type) {
 			case MESSAGE_TYPE.SNAPSHOT: {
 				const msg = <SnapshotMessage>message
-				super.save(msg.item as T)
+				await super.save(msg.item as T)
 			} break
 			case MESSAGE_TYPE.INDEX: {
 			} break
 			case MESSAGE_TYPE.SAVE: {
 				const msg = <SaveMessage>message
-				super.save(msg.item as T)
+				await super.save(msg.item as T)
 			} break
 			case MESSAGE_TYPE.UPDATE: {
 				const msg = <UpdateMessage>message
-				super.update(msg.itemId, msg.commands)
+				await super.update(msg.itemId, msg.commands)
 			} break
 			case MESSAGE_TYPE.DELETE: {
-				super.delete(message.itemId)
+				await super.delete(message.itemId)
 			} break
 			default: {
 				console.warn("Message type not supported", message.type)
@@ -120,7 +120,7 @@ export class ClientRemoteProxy<T extends ItemProxy> extends RemoteProxy<T> {
 		}
 	}
 
-	protected override sendMessage(message: Message): void {
+	protected sendMessageToServer(message: Message): void {
 		const envelop: Envelope = {
 			type: ENVELOPE_TYPE.TO_SERVER,
 			from: this.clientId,
@@ -129,6 +129,8 @@ export class ClientRemoteProxy<T extends ItemProxy> extends RemoteProxy<T> {
 		}
 		this.transport?.sendMessage(envelop)
 	}
+	
+
 
 	//#endregion
 

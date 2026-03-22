@@ -4,11 +4,11 @@ import { Envelope, ENVELOPE_TYPE } from "./RemoteTransport.js"
 
 
 
-export class ServerRemoteProxy<T extends ItemProxy=any> extends RemoteProxy<T> {
+export class ServerRemoteProxy<T extends ItemProxy = any> extends RemoteProxy<T> {
 
 
 
-	
+
 	private listener = new Map<string, Set<string>>()
 
 	public addListenerInItem(itemId: string, listenerId: string): void {
@@ -45,11 +45,14 @@ export class ServerRemoteProxy<T extends ItemProxy=any> extends RemoteProxy<T> {
 			case MESSAGE_TYPE.SUBSCRIBE: {
 				this.addListenerInItem(message.itemId, envelope.from)
 				const item = await this.load(message.itemId)
-				this.sendMessage(<SnapshotMessage>{
-					type: MESSAGE_TYPE.SNAPSHOT,
-					itemId: message.itemId,
-					item
-				})
+				this.sendMessageToClient(
+					<SnapshotMessage>{
+						type: MESSAGE_TYPE.SNAPSHOT,
+						itemId: message.itemId,
+						item
+					},
+					envelope.from
+				)
 			} break
 
 			case MESSAGE_TYPE.UNSUBSCRIBE: {
@@ -61,43 +64,41 @@ export class ServerRemoteProxy<T extends ItemProxy=any> extends RemoteProxy<T> {
 				const itemCreated = await this.save(msg.item as T)
 				msg.item = itemCreated
 				this.addListenerInItem(itemCreated.id, envelope.from)
-				this.sendMessage(msg)
+				this.sendMessageToAll(msg)
 			} break
 
 			case MESSAGE_TYPE.UPDATE: {
 				const msg = message as UpdateMessage
 				await this.update(message.itemId, msg.commands)
-				this.sendMessage(msg)
+				this.sendMessageToAll(msg)
 			} break
 
 			case MESSAGE_TYPE.DELETE: {
 				const success = await this.delete(message.itemId)
 				if (!success) break // devo avvertire che non è stato possibile eliminare l'ITEM
-				this.sendMessage(message)
+				this.sendMessageToAll(message)
 				this.removeAllListenersFromItem(message.itemId)
 			} break
 		}
 	}
 
-	protected override sendMessage(message: Message): void {
+	protected sendMessageToAll(message: Message): void {
 		const listeners = this.listener.get(message.itemId)
 		if (!listeners) return
 		// tutti i LISTENER di questo ITEM 
 		for (const listenerId of listeners) {
-			this.transport?.sendMessage({
-				type: ENVELOPE_TYPE.TO_CLIENT,
-				to: listenerId,
-				proxyId: this.id,
-				message
-			})
+			this.sendMessageToClient(message, listenerId)
 		}
 	}
-
-
-
-
-
-
-
+	
+	protected sendMessageToClient(message: Message, clientId: string): void {
+		this.sendMessage({
+			type: ENVELOPE_TYPE.TO_CLIENT,
+			to: clientId,
+			proxyId: this.id,
+			message
+		})
+	}
+	
 
 }

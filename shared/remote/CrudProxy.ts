@@ -31,10 +31,10 @@ export abstract class CrudProxy<T extends ItemProxy> implements ICrudProxy<T> {
         return this.proxy?.loadAll(filter) ?? Promise.resolve([])
     }
     save(item: T): Promise<T> {
-        return this.proxy?.save(item) ?? Promise.resolve(item)
+        return this.proxy?.save(item)
     }
     update(id: string, commands: JsonCommand[]): Promise<T> {
-        return this.proxy?.update(id, commands) ?? Promise.resolve(undefined)
+        return this.proxy?.update(id, commands)
     }
     delete(id: string): Promise<boolean> {
         return this.proxy?.delete(id) ?? Promise.resolve(false)

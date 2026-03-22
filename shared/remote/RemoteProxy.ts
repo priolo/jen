@@ -16,7 +16,9 @@ export abstract class RemoteProxy<T extends ItemProxy> extends CrudProxy<T> {
 		super(proxy)
 	}
 
-	protected abstract sendMessage(message: Message): void
+	protected sendMessage(envelope: Envelope): void  {
+		this.transport?.sendMessage(envelope)
+	}
 
 	public abstract onMessage(envelope: Envelope): Promise<void>
 
