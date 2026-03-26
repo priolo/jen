@@ -48,9 +48,6 @@ const setup = {
 			store.setAll(chats)
 		},
 
-
-
-
 		/**
 		 * Carica una CHAT. Se è già in memoria la restituisce, altrimenti la prende da API e la mette in memoria.
 		 */

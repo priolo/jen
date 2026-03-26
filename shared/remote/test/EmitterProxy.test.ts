@@ -1,5 +1,5 @@
 import { EmitterProxy } from "../EmitterProxy.js"
-import { InMemoryProxy } from "../InMemoryProxy.js"
+import { InMemoryProxy } from "../ArrayDataProxy.js"
 import { TYPE_JSON_COMMAND } from "../../update.js"
 
 type TestItem = { id: string; name: string; revision?: number }

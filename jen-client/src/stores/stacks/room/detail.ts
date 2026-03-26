@@ -16,8 +16,10 @@ import { buildChatDetail } from "../chat/factory"
 import { focusSo, utils } from "@priolo/jack"
 import { deckCardsSo } from "@/stores/docs/cards"
 import { ChatDetailState, ChatDetailStore } from "../chat/detail"
-import { RoomsProxy } from "./RoomsProxy"
+import { RoomsRemote } from "./RoomsProxy"
 import { RoomDTO } from "@shared/types/RoomDTO"
+import { EmitterProxy } from "@shared/remote/EmitterProxy"
+import { EventMessage } from "@priolo/jon-utils"
 
 
 
@@ -39,7 +41,7 @@ const setup = {
 		prompt: `Don't answer directly, but use the tools available to you.
 What is 2+2? Just write the answer number.`,
 
-		fnProwyUpdate: <(data: any) => void>null,
+		fnRemoteUpdate: <(msg: EventMessage) => void>null,
 
 	},
 
@@ -65,7 +67,7 @@ What is 2+2? Just write the answer number.`,
 		/** se la DETAIL della ROOM è aperta */
 		getRoomDetailOpen: (_: void, store?: RoomDetailStore) => store.state.linked?.state.type == DOC_TYPE.ROOM_DETAIL,
 		/** la ROOM */
-		getRoom: (_: void, store?: RoomDetailStore) => RoomsProxy.Get().get(store.state.roomId),
+		getRoom: (_: void, store?: RoomDetailStore) => RoomsRemote.getItem(store.state.roomId),
 
 		getRoomAgents: (_: void, store?: RoomDetailStore) => {
 			return store.getRoom()?.agentsIds?.map(agentId => agentSo.getById(agentId)) ?? []
@@ -88,14 +90,14 @@ What is 2+2? Just write the answer number.`,
 
 		onRemoval(_: void, store?: ViewStore) {
 			const roomSo = store as RoomDetailStore
-			
+
 			//chatWSSo.removeView({ chatId: roomSo.state.chatId, viewId: roomSo.state.uuid })
 
-			// [II] devo controllare che tutte le CARD che visualizzano questa ROOM siano chiuse, altrimenti rischio di rimanere con la ROOM in memoria senza nessuna CARD che la visualizza, e quindi senza ricevere aggiornamenti WS
-			//if (!roomSo.state.fnProwyUpdate) return
-			RoomsProxy.Get()
-				.unsubscribe(roomSo.state.roomId)
-				.emitter.off(["set", "update"], roomSo.state.fnProwyUpdate)
+			const emitter = RoomsRemote.getProxy() as EmitterProxy<RoomDTO>
+			emitter.emitter.off(["set", "update"], roomSo.state.fnRemoteUpdate)
+			roomSo.state.fnRemoteUpdate = null
+
+
 		},
 
 		//#endregion
@@ -105,13 +107,12 @@ What is 2+2? Just write the answer number.`,
 		 * richiesta INFO CHAT
 		 * */
 		fetch: async (_: void, store?: RoomDetailStore) => {
-			store.state.fnProwyUpdate = (data) => {
-				if (data.payload.id != store.state.roomId) return
-				store._update()
-			}
-			RoomsProxy.Get()
-				.subscribe(store.state.roomId)
-				.emitter.on(["set", "update"], store.state.fnProwyUpdate)
+			RoomsRemote.subscribe(store.state.roomId)
+
+			const emitter = RoomsRemote.getProxy() as EmitterProxy<RoomDTO>
+			store.state.fnRemoteUpdate = ({ event, payload }) => store._update()
+			emitter.emitter.on(["set", "update"], store.state.fnRemoteUpdate)
+
 			//chatWSSo.enter(store.state.chatId)
 			// recupero i dati della ROOM
 			//const room = await roomApi.get(store.state.roomId, { store, manageAbort: true } )
@@ -119,11 +120,18 @@ What is 2+2? Just write the answer number.`,
 
 		/** invio un messaggio scritto dall'utente */
 		sendPrompt: async (_: void, store?: RoomDetailStore) => {
-			chatWSSo.appendMessage({
-				chatId: store.state.chatId,
-				roomId: store.state.roomId,
-				text: store.state.prompt
-			})
+			const message:ChatMessage = {
+				role: "user",
+				content: store.state.prompt,
+			}
+			RoomsRemote.update(store.state.roomId, [
+				{ type: TYPE_JSON_COMMAND.UPDATE, path: "history", value: message }
+			])
+			// chatWSSo.appendMessage({
+			// 	chatId: store.state.chatId,
+			// 	roomId: store.state.roomId,
+			// 	text: store.state.prompt
+			// })
 			// cancella la text
 			store.setPrompt("")
 		},

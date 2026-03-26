@@ -61,9 +61,9 @@ export class ServerRemoteProxy<T extends ItemProxy = any> extends RemoteProxy<T>
 
 			case MESSAGE_TYPE.SAVE: {
 				const msg = message as SaveMessage
-				const itemCreated = await this.save(msg.item as T)
-				msg.item = itemCreated
-				this.addListenerInItem(itemCreated.id, envelope.from)
+				const item = await this.save(msg.item as T)
+				msg.item = item
+				this.addListenerInItem(item.id, envelope.from)
 				this.sendMessageToAll(msg)
 			} break
 
@@ -90,7 +90,7 @@ export class ServerRemoteProxy<T extends ItemProxy = any> extends RemoteProxy<T>
 			this.sendMessageToClient(message, listenerId)
 		}
 	}
-	
+
 	protected sendMessageToClient(message: Message, clientId: string): void {
 		this.sendMessage({
 			type: ENVELOPE_TYPE.TO_CLIENT,

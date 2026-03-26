@@ -10,7 +10,7 @@
 
 import { CachedProxy } from "../CachedProxy.js"
 import { ClientRemoteProxy } from "../ClientRemoteProxy.js"
-import { ArrayDataProxy } from "../InMemoryProxy.js"
+import { ArrayDataProxy } from "../ArrayDataProxy.js"
 import { RemoteTransport } from "../RemoteTransport.js"
 import { ServerRemoteProxy } from "../ServerRemoteProxy.js"
 

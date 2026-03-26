@@ -2,7 +2,7 @@
 export enum TYPE_JSON_COMMAND {
 	SET = "set",
 	DELETE = "delete",
-	MERGE = "merge",
+	UPDATE = "update",
 }
 
 export interface JsonCommand {
@@ -20,6 +20,10 @@ export type Ref = {
 
 /**
  * Applica un comando inplace a un oggetto JSON
+ * esempi:
+ * applyJsonCommand(json, { type: "set", path: "a.b.c", value: 42 }) => json.a.b.c = 42
+ * applyJsonCommand([], { type: "delete", path: "a.b.c" }) => delete json.a.b.c
+ * applyJsonCommand(json, { type: "update", path: "a.b", value: { d: 42 } }) => json.a.b = { ...json.a.b, d: 42 }
  */
 export function applyJsonCommand(json: any, command: JsonCommand): any {
 
@@ -29,6 +33,8 @@ export function applyJsonCommand(json: any, command: JsonCommand): any {
 		case TYPE_JSON_COMMAND.SET:
 			ref.parent[ref.key] = command.value
 			break;
+//case TYPE_JSON_COMMAND.ADD:
+		
 		case TYPE_JSON_COMMAND.DELETE:
 			if (Number.isInteger(ref.key)) {
 				ref.parent.splice(ref.key, 1)
@@ -38,7 +44,9 @@ export function applyJsonCommand(json: any, command: JsonCommand): any {
 				delete ref.parent[ref.key]
 			}
 			break;
-		case TYPE_JSON_COMMAND.MERGE:
+
+			// cambiare in UPDATE
+		case TYPE_JSON_COMMAND.UPDATE:
 			if (Array.isArray(ref.value)) {
 				ref.value.push(command.value)
 			} else {
@@ -79,27 +87,6 @@ export function matchPath(path: string, pattern: string) {
 const isWeakly = (value: any, conf: any) => Object.keys(conf).every(key => key in value && value[key] === conf[key])
 
 /**
- * Normalizza il path per supportare anche array con indici dinamici o oggetti di ricerca
- * es:
- * normalizePath(["a", "b", "c"], "1") => 1
- * normalizePath([{ id: 1, name: "pippo" }, { id: 2, name: "pappo" }, { id: 3, name: "pallo" }], '{"id":1}') => 0
- */
-function normalizePath(value: any, path: string): string | number {
-	if (Array.isArray(value)) {
-		const index = Number.parseInt(path)
-
-		if (!isNaN(index)) return index
-
-		if (path.startsWith("{") && path.endsWith("}")) {
-			const toFind = JSON.parse(path)
-			const index = value.findIndex((v) => isWeakly(v, toFind))
-			return index
-		}
-	}
-	return path
-}
-
-/**
  * resttuisce un riferimento al sotto-oggetto presente nel "json" specificato dal path
  * supporta array con indici dinamici o oggetti di ricerca
  * es:
@@ -121,6 +108,32 @@ function getRef(json: any, path: string, noCreate?: boolean): Ref {
 	const lastPartNorm = normalizePath(current, lastPart)
 	return { parent: current, key: lastPartNorm, value: current[lastPartNorm] }
 }
+
+/**
+ * Normalizza il path per supportare anche array con indici dinamici o oggetti di ricerca
+ * es:
+ * normalizePath(["a", "b", "c"], "1") => 1
+ * normalizePath(["a", "b", "c"], "-1") => 2
+ * normalizePath([{ id: 1, name: "pippo" }, { id: 2, name: "pappo" }, { id: 3, name: "pallo" }], '{"id":1}') => 0
+ */
+function normalizePath(value: any, path: string): string | number {
+	if (Array.isArray(value)) {
+
+		let index = Number.parseInt(path)
+		if (!isNaN(index)) {
+			if ( index == -1 ) return value.length + index
+			return index
+		}
+
+		if (path.startsWith("{") && path.endsWith("}")) {
+			const toFind = JSON.parse(path)
+			index = value.findIndex((v) => isWeakly(v, toFind))
+			return index
+		}
+	}
+	return path
+}
+
 
 
 

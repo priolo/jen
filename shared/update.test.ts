@@ -23,26 +23,6 @@ describe('applyJsonCommand', () => {
 
 	//#region SET tests
 
-
-
-
-
-
-	// test('Create if not exist', () => {
-	// 	const command: JsonCommand = {
-	// 		type: TYPE_JSON_COMMAND.SET,
-	// 		path: 'test.tst2',
-	// 		value: "pippo"
-	// 	};
-	// 	applyJsonCommand(data, command);
-	// 	expect(data.user.details.age).toBe(31);
-	// });
-
-
-
-
-
-
 	test('should SET a nested object property', () => {
 		const command: JsonCommand = {
 			type: TYPE_JSON_COMMAND.SET,
@@ -64,7 +44,6 @@ describe('applyJsonCommand', () => {
 	});
 
 	//#endregion
-
 
 	//#region DELETE tests
 
@@ -111,12 +90,11 @@ describe('applyJsonCommand', () => {
 
 	//#endregion
 
+	//#region UPDATE tests
 
-	//#region MERGE tests
-
-	test('should MERGE into an object', () => {
+	test('should UPDATE into an object', () => {
 		const command: JsonCommand = {
-			type: TYPE_JSON_COMMAND.MERGE,
+			type: TYPE_JSON_COMMAND.UPDATE,
 			path: 'user.details',
 			value: { country: "USA" }
 		};
@@ -125,9 +103,9 @@ describe('applyJsonCommand', () => {
 		expect(data.user.details.age).toBe(30); // Preserves existing
 	});
 
-	test('should MERGE into an array (push)', () => {
+	test('should UPDATE into an array (push)', () => {
 		const command: JsonCommand = {
-			type: TYPE_JSON_COMMAND.MERGE,
+			type: TYPE_JSON_COMMAND.UPDATE,
 			path: 'simpleList',
 			value: "d"
 		};
@@ -138,7 +116,7 @@ describe('applyJsonCommand', () => {
 
 	test('should MERGE into an array in sub-object', () => {
 		const command: JsonCommand = {
-			type: TYPE_JSON_COMMAND.MERGE,
+			type: TYPE_JSON_COMMAND.UPDATE,
 			path: 'items.{"id":1}.sub',
 			value: "c",
 		};
@@ -146,7 +124,6 @@ describe('applyJsonCommand', () => {
 		expect(data.items[0].sub).toHaveLength(3);
 		expect(data.items[0].sub[2]).toBe("c");
 	});
-
 
 	test('should navigate using object matching in array', () => {
 		const command: JsonCommand = {
@@ -169,7 +146,6 @@ describe('applyJsonCommand', () => {
 	});
 
 	//#endregion
-
 
 	//#region matchPath tests
 
@@ -203,4 +179,5 @@ describe('applyJsonCommand', () => {
     })
 
 	//#endregion
+
 });

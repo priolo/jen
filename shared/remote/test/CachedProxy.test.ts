@@ -1,6 +1,6 @@
 import { CachedProxy } from "../CachedProxy.js"
-import { InMemoryProxy } from "../InMemoryProxy.js"
 import { TYPE_JSON_COMMAND } from "../../update.js"
+import { ArrayDataProxy } from "../ArrayDataProxy.js";
 
 type TestItem = { id: string; name: string; revision?: number }
 
@@ -14,17 +14,13 @@ describe('CachedProxy', () => {
 			{ id: '1', name: 'Alice' },
 			{ id: '2', name: 'Bob' },
 		]
-		proxy = new CachedProxy(new InMemoryProxy(source))
+		proxy = new CachedProxy(new ArrayDataProxy(source))
 	})
 
 	// --- getItem / getItems ---
 
 	test('getItem - restituisce undefined prima del load', () => {
 		expect(proxy.getItem('1')).toBeUndefined()
-	})
-
-	test('getItems - restituisce lista vuota prima di qualsiasi load', () => {
-		expect(proxy.getItems()).toHaveLength(0)
 	})
 
 	// --- load ---

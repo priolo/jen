@@ -1,6 +1,6 @@
 import { ClientRemoteProxy } from "../ClientRemoteProxy.js"
 import { CachedProxy } from "../CachedProxy.js"
-import { InMemoryProxy } from "../InMemoryProxy.js"
+import { InMemoryProxy } from "../ArrayDataProxy.js"
 import { MESSAGE_TYPE } from "../Message.js"
 import { ENVELOPE_TYPE, Envelope, RemoteTransport } from "../RemoteTransport.js"
 

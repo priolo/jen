@@ -7,11 +7,14 @@ import { JsonCommand } from "@shared/update.js"
  * Permette di recuperare e settare dati da un array di oggetti
  */
 export interface ICrudProxy<T extends ItemProxy> {
+    getItem(id: string): T | undefined
     load(id: string): Promise<T | undefined>
     loadAll(filter?: Partial<T>): Promise<T[]>
     save(item: T): Promise<T>
-    update(id: string, commands: JsonCommand[]): Promise<T | undefined>
+    update(id: string, commands: JsonCommand[], parent?: ICrudProxy<T>): Promise<T | undefined>
     delete(id: string): Promise<boolean>
+
+    getProxy(): ICrudProxy<T>
 }
 
 /**
@@ -23,7 +26,9 @@ export abstract class CrudProxy<T extends ItemProxy> implements ICrudProxy<T> {
         protected proxy?: ICrudProxy<T>
     ) {}
 
-
+    getItem(id: string): T | undefined {
+        return this.proxy?.getItem(id)
+    }
     load(id: string): Promise<T | undefined> {
         return this.proxy?.load(id)
     }
@@ -33,8 +38,8 @@ export abstract class CrudProxy<T extends ItemProxy> implements ICrudProxy<T> {
     save(item: T): Promise<T> {
         return this.proxy?.save(item)
     }
-    update(id: string, commands: JsonCommand[]): Promise<T> {
-        return this.proxy?.update(id, commands)
+    update(id: string, commands: JsonCommand[], parent?: ICrudProxy<T>): Promise<T> {
+        return this.proxy?.update(id, commands, parent)
     }
     delete(id: string): Promise<boolean> {
         return this.proxy?.delete(id) ?? Promise.resolve(false)

@@ -23,6 +23,7 @@ import ToolRoute from "./routers/ToolRoute.js";
 import tools from "./startup/config_tools.js";
 import { getDBConnectionConfig } from './startup/dbConfig.js';
 import RoomRoute from "./routers/RoomRoute.js";
+import { ChatProxyService, ChatProxyServiceConf } from "./proxies/ChatProxyService.js";
 
 
 
@@ -207,6 +208,10 @@ function buildNodeConfig(params?: ConfigParams) {
 			class: "jwt",
 			secret: "secret_word!!!"
 		},
+
+		<ChatProxyServiceConf>{
+			class: ChatProxyService,
+		}
 
 	]
 }

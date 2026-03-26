@@ -1,14 +1,15 @@
 import { REPO_PATHS, SERVICE_PATHS } from "@/config.js";
+import { AccountDTOFromAccountRepo, JWTPayload } from '@/repository/Account.js';
 import { RoomRepo } from "@/repository/Room.js";
-import { AccountDTOFromAccountRepo, AccountDTOFromAccountRepoList, JWTPayload } from '@/repository/Account.js';
 import { Bus, httpRouter, typeorm } from "@priolo/julian";
+import { CHAT_ACTION_S2C, ChatUpdateS2C2 } from "@shared/types/ChatActionsServer.js";
+import { TYPE_JSON_COMMAND } from "@shared/update.js";
 import { Request, Response } from "express";
 import { FindManyOptions, FindOneOptions, In } from "typeorm";
 import { AccountRepo } from "../repository/Account.js";
 import { ChatDTOFromChatRepo, ChatDTOListFromChatRepoList, ChatRepo } from "../repository/Chat.js";
 import { ChatsWSService } from "./ChatsWSRoute.js";
-import { CHAT_ACTION_S2C, ChatUpdateS2C2 } from "@shared/types/ChatActionsServer.js";
-import { TYPE_JSON_COMMAND } from "@shared/update.js";
+import { ChatProxyService } from "@/proxies/ChatProxyService.js";
 
 
 
@@ -29,6 +30,7 @@ class ChatRoute extends httpRouter.Service {
 			]
 		}
 	}
+
 	declare state: typeof this.stateDefault
 
 	async getAll(req: Request, res: Response) {
@@ -49,7 +51,7 @@ class ChatRoute extends httpRouter.Service {
 		})
 		if (!chatsIds || chatsIds.length == 0) return res.json([])
 		const ids = chatsIds.map(chat => chat.id)
-
+		
 		// recupero le CHATS
 		const chats: ChatRepo[] = await new Bus(this, REPO_PATHS.CHATS).dispatch({
 			type: typeorm.Actions.FIND,
@@ -67,11 +69,14 @@ class ChatRoute extends httpRouter.Service {
 		if (!userJwt) return res.status(401).json({ error: "Unauthorized" })
 		const chatId = req.params["id"]
 
-		const service = this.nodeByPath<ChatsWSService>(SERVICE_PATHS.CHATS_WS)
-		const chatProxy = await service.chatManager.loadChatById(chatId)
+		const chatProxy = this.nodeByPath<ChatProxyService>("/chat-proxy").proxy
+		const chat = await chatProxy.load(chatId)
+
+		// const service = this.nodeByPath<ChatsWSService>(SERVICE_PATHS.CHATS_WS)
+		// const chatProxy = await service.chatManager.loadChatById(chatId)
 		if (!chatProxy) return res.status(404).json({ error: "Chat not found" })
 
-		const chat = ChatDTOFromChatRepo(chatProxy.chatRepo)
+		//const chat = ChatDTOFromChatRepo(chatProxy.chatRepo)
 		chat.onlineUserIds = chatProxy.getOnlineUserIds()
 		res.json({ chat })
 	}
@@ -185,7 +190,7 @@ class ChatRoute extends httpRouter.Service {
 			chatId: chat.id,
 			commands: [
 				{
-					type: TYPE_JSON_COMMAND.MERGE,
+					type: TYPE_JSON_COMMAND.UPDATE,
 					path: "users",
 					value: userDTO,
 				}

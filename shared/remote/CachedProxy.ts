@@ -14,17 +14,9 @@ export class CachedProxy<T extends ItemProxy> extends CrudProxy<T> {
     }
 
 
-    // --- CACHE ---
-
     getItem(id: string): T | undefined {
         return this.items.get(id)
     }
-
-    getItems(): T[] {
-        return Array.from(this.items.values())
-    }
-
-    // --- LOAD (cache-first) ---
 
     async load(id: string): Promise<T | undefined> {
         let item = this.getItem(id)

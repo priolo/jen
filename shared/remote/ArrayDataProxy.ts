@@ -17,10 +17,12 @@ export class ArrayDataProxy<T extends ItemProxy> extends CrudProxy<T> {
 		super(proxy)
 	}
 
-
+	getItem(id: string): T | undefined {
+		return this.source.find(item => item.id === id)
+	}
 
 	async load(id: string): Promise<T | undefined> {
-		return this.source.find(item => item.id === id)
+		return this.getItem(id)
 	}
 
 	async loadAll(filter?: Partial<T>): Promise<T[]> {

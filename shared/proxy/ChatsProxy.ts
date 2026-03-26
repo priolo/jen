@@ -1,12 +1,11 @@
+import { CrudProxy } from "@shared/remote/CrudProxy.js"
 import { AccountDTO } from "@shared/types/AccountDTO.js"
 import { ChatDTO } from "@shared/types/ChatDTO.js"
 import { JsonCommand, TYPE_JSON_COMMAND } from "@shared/update.js"
-import { ProxyServer } from "./ProxyServer.js"
 
 
 
-
-export class ChatsProxy extends ProxyServer<ChatDTO> {
+export class ChatsProxy extends CrudProxy<ChatDTO> {
 
 
 	/**
@@ -59,7 +58,7 @@ export class ChatsProxy extends ProxyServer<ChatDTO> {
 		if (chat?.onlineUserIds?.includes(userId)) return
 
 		const jsonCmm: JsonCommand = {
-			type: TYPE_JSON_COMMAND.MERGE,
+			type: TYPE_JSON_COMMAND.UPDATE,
 			path: "onlineUserIds",
 			value: userId
 		}
