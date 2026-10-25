@@ -7,6 +7,7 @@ import { LlmRepo } from "../repository/Llm.js";
 import { McpServerRepo } from "../repository/McpServer.js";
 import { TOOL_TYPE, ToolRepo } from "../repository/Tool.js";
 import { LLM_MODELS } from "@shared/types/LlmProviders.js";
+import { ChatRepo } from "../repository/Chat.js";
 
 
 
@@ -163,6 +164,27 @@ export async function seeding(root: RootService) {
 					{ id: agentMath.id },
 				]
 			},
+		]
+	});
+
+	const chats = await new Bus(root, "/typeorm/chats").dispatch<ChatRepo[]>({
+		type: typeorm.RepoStructActions.SEED,
+		payload: <ChatRepo[]>[
+			{ type: typeorm.RepoStructActions.TRUNCATE },
+			{
+				id: "id-chat-1",
+				name: "Generale",
+				description: "Chat generale per tutti gli utenti",
+				accountId: accounts[0].id,
+				users: [accounts[0], accounts[1], accounts[2]],
+			},
+			{
+				id: "id-chat-2",
+				name: "Sviluppo AI",
+				description: "Discussioni su AI, agenti e modelli",
+				accountId: accounts[0].id,
+				users: [accounts[0], accounts[1]],
+			}
 		]
 	});
 }

@@ -8,15 +8,21 @@ import { wsConnection } from "@/plugins/session/wsConnection";
 
 
 
+
+export const RoomsRemote = new ClientRemoteProxy<RoomDTO>(
+	"rooms",
+	authSo.state.user?.id,
+	new EmitterProxy(new ArrayDataProxy([])),
+)
+
 const transport: RemoteTransport = {
 	sendMessage(envelop) {
 		wsConnection.send(JSON.stringify(envelop))
 	}
 }
+RoomsRemote.setTransport(transport)
 
-export const RoomsRemote = new ClientRemoteProxy<RoomDTO>(
-	"rooms", 
-	authSo.state.user?.id,
-	new EmitterProxy(new ArrayDataProxy([])),
-)
-
+wsConnection.emitter.on("message", (e) => {
+	const message = JSON.parse(e.payload)
+	RoomsRemote.onMessage(message)
+})

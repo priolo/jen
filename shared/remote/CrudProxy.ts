@@ -19,6 +19,7 @@ export interface ICrudProxy<T extends ItemProxy> {
 
 /**
  * Permette di recuperare e settare dati da un array di oggetti
+ * Classe astratta comoda per essere implementata
  */
 export abstract class CrudProxy<T extends ItemProxy> implements ICrudProxy<T> {
     
@@ -29,10 +30,13 @@ export abstract class CrudProxy<T extends ItemProxy> implements ICrudProxy<T> {
     getItem(id: string): T | undefined {
         return this.proxy?.getItem(id)
     }
+    /**
+     * Recupera un ITEM tramite ID, se non è presente restituisce undefined
+     */
     load(id: string): Promise<T | undefined> {
         return this.proxy?.load(id)
     }
-    loadAll(filter?: Partial<T>): Promise<T[]> {
+    loadAll(filter?: any): Promise<T[]> {
         return this.proxy?.loadAll(filter) ?? Promise.resolve([])
     }
     save(item: T): Promise<T> {

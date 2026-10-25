@@ -1,8 +1,8 @@
 import { REPO_PATHS } from "@/config.js";
 import { Bus, httpRouter, ServiceBase, typeorm } from "@priolo/julian";
 import { Request, Response } from "express";
-import { AccountRepo, JWTPayload } from "src/repository/Account.js";
-import { LlmDTOFromLlmRepo, LlmDTOFromLlmRepoList, LlmRepo } from "src/repository/Llm.js";
+import { AccountRepo, JWTPayload } from "@/repository/Account.js";
+import { LlmDTOFromLlmRepo, LlmDTOFromLlmRepoList, LlmRepo } from "@/repository/Llm.js";
 import { FindManyOptions } from "typeorm";
 
 

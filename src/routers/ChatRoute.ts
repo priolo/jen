@@ -37,6 +37,10 @@ class ChatRoute extends httpRouter.Service {
 		const userJwt: JWTPayload = req["jwtPayload"]
 		if (!userJwt) return res.status(401).json({ error: "Unauthorized" })
 
+
+		const chatsProxy = this.nodeByPath<ChatProxyService>("/chat-proxy")
+		
+
 		// prendo tutte le CHATs dove sono PARTECIPANTE o PROPRIETARIO o PUBBLICA
 		const chatsIds: ChatRepo[] = await new Bus(this, REPO_PATHS.CHATS).dispatch({
 			type: typeorm.Actions.FIND,
@@ -60,6 +64,22 @@ class ChatRoute extends httpRouter.Service {
 				relations: { users: true }
 			}
 		})
+
+
+// // recupero le CHATS dove sono PARTECIPANTE o PROPRIETARIO o PUBBLICA
+// 		const chats: ChatRepo[] = await new Bus(this, REPO_PATHS.CHATS).dispatch({
+// 			type: typeorm.Actions.FIND,
+// 			payload: <FindManyOptions<ChatRepo>>{
+// 				where: [
+// 					{ accountId: userJwt.id },
+// 					{ accountId: null },
+// 					{ users: { id: userJwt.id } }
+// 				],
+// 				relations: { users: true }
+// 			}
+// 		})
+// 		if (!chats || chats.length == 0) return res.json([])
+
 
 		res.json(ChatDTOListFromChatRepoList(chats))
 	}
@@ -157,6 +177,7 @@ class ChatRoute extends httpRouter.Service {
 		if (!user) return res.status(404).json({ error: "User not found" })
 
 		// carico la CHAT
+		this.nodeByPath<ChatProxyService>("/chat-proxy").proxy.clearCacheById(chatId)
 		const chat: ChatRepo = await new Bus(this, REPO_PATHS.CHATS).dispatch({
 			type: typeorm.Actions.FIND_ONE,
 			payload: <FindOneOptions<ChatRepo>>{

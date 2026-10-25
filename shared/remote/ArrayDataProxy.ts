@@ -5,7 +5,7 @@ import { ItemProxy } from "@shared/remote/RemoteProxy.js"
 
 
 /**
- * Implementazione in memoria di StoreTransport.
+ * Implementazione in memoria
  * Lavora direttamente su un array di oggetti passato nel costruttore.
  */
 export class ArrayDataProxy<T extends ItemProxy> extends CrudProxy<T> {

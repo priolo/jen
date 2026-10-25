@@ -6,6 +6,10 @@ import { JsonCommand } from "@shared/update.js"
 
 
 
+/**
+ * Rappresenta un PROXY che risiede sul CLIENT, 
+ * è un proxy "remoto" perchè riceve i dati da un proxy che risiede sul SERVER (ServerRemoteProxy)
+ */
 export class ClientRemoteProxy<T extends ItemProxy> extends RemoteProxy<T> {
 
 	constructor(

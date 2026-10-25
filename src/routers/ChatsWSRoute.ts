@@ -42,8 +42,9 @@ export class ChatsWSService extends ws.route {
 			}
 		}
 
-		this.chatsProxy = new ChatsProxy(REPO_PATHS.CHATS, transport)
-		this.roomsProxy = new RoomsProxy(REPO_PATHS.ROOMS, transport)
+		// this.chatsProxy = new ChatsProxy(REPO_PATHS.CHATS, transport)
+		// this.roomsProxy = new RoomsProxy(REPO_PATHS.ROOMS, transport)
+		
 		this.chatMessages = new ChatsMessages(this)
 		this.chatSend = new ChatsSend(this)
 		this.chatContext = new ChatsContext(this)
@@ -59,7 +60,9 @@ export class ChatsWSService extends ws.route {
 	declare state: typeof this.stateDefault
 
 
-
+	/**
+	 * Chiamato sulla connessione di un nuovo client
+	 */
 	async onConnect(client: ws.IClient) {
 		const userId = client.jwtPayload?.id
 

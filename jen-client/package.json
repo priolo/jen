@@ -28,25 +28,25 @@
     "@priolo/jon-utils": "^0.5.6",
     "@react-oauth/google": "^0.13.0",
     "cross-env": "^10.1.0",
-    "dayjs": "^1.11.19",
-    "monaco-editor": "^0.55.1",
+    "dayjs": "^1.11.23",
+    "monaco-editor": "^0.57.0",
     "prismjs": "^1.30.0",
-    "react": "^19.2.3",
-    "react-dom": "^19.2.3",
-    "slate": "^0.120.0",
-    "slate-history": "^0.113.1",
-    "slate-react": "^0.120.0",
-    "ws": "^8.18.3"
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "slate": "^0.143.0",
+    "slate-history": "^0.140.0",
+    "slate-react": "^0.142.0",
+    "ws": "^8.22.0"
   },
   "devDependencies": {
-    "@types/prismjs": "^1.26.5",
-    "@types/react": "^19.2.7",
-    "@types/react-dom": "^19.2.3",
-    "@vitejs/plugin-react-swc": "^4.3.0",
-    "msw": "^2.12.4",
-    "typescript": "^5.9.3",
-    "vite": "^8.0.0",
-    "vitest": "^4.1.0"
+    "@types/prismjs": "^1.26.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react-swc": "^4.3.3",
+    "msw": "^3.0.3",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.4",
+    "vitest": "^5.0.5"
   },
   "msw": {
     "workerDirectory": "public"

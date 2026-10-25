@@ -16,10 +16,16 @@ export abstract class RemoteProxy<T extends ItemProxy> extends CrudProxy<T> {
 		super(proxy)
 	}
 
+	/**
+	 * invia un messaggio al server, tramite il RemoteTransport associato a questo proxy
+	 */
 	protected sendMessage(envelope: Envelope): void  {
 		this.transport?.sendMessage(envelope)
 	}
 
+	/**
+	 * arriva un messaggio dal server
+	 */
 	public abstract onMessage(envelope: Envelope): Promise<void>
 
 	//#endregion

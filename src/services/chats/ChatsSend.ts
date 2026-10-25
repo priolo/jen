@@ -33,7 +33,7 @@ export class ChatsSend {
 
 
 
-	public sendMessageToUser(accountId: string, message: BaseS2C) {
+	public sendMessageToUser(accountId: string, message: any) {
 		const clients = this.getClientsById(accountId)
 		if (clients.length == 0) throw new Error(`Client not found: ${accountId}`)
 		for (const client of clients) {

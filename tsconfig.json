@@ -40,7 +40,6 @@
     "scripts/**/*",
     "node_modules",
     "dist",
-    "**/*.test.ts",
     "jen-client"
   ]
 }

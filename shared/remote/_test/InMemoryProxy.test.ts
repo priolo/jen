@@ -1,4 +1,4 @@
-import { InMemoryProxy } from "../ArrayDataProxy.js"
+import { ArrayDataProxy } from "../ArrayDataProxy.js"
 import { TYPE_JSON_COMMAND } from "../../update.js"
 
 type TestItem = { id: string; name: string; revision?: number }
@@ -6,14 +6,14 @@ type TestItem = { id: string; name: string; revision?: number }
 describe('InMemoryProxy', () => {
 
 	let source: TestItem[]
-	let proxy: InMemoryProxy<TestItem>
+	let proxy: ArrayDataProxy<TestItem>
 
 	beforeEach(() => {
 		source = [
 			{ id: '1', name: 'Alice' },
 			{ id: '2', name: 'Bob' },
 		]
-		proxy = new InMemoryProxy(source)
+		proxy = new ArrayDataProxy(source)
 	})
 
 	// --- load ---

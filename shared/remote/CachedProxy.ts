@@ -4,6 +4,7 @@ import { CrudProxy, ICrudProxy } from "./CrudProxy.js"
 
 
 
+
 export class CachedProxy<T extends ItemProxy> extends CrudProxy<T> {
 
     constructor(
@@ -13,11 +14,16 @@ export class CachedProxy<T extends ItemProxy> extends CrudProxy<T> {
         super(proxy)
     }
 
-
+    /**
+     * Restituisco direttamente un ITEM dalla cache, se non c'è restituisco null
+     */
     getItem(id: string): T | undefined {
         return this.items.get(id)
     }
 
+    /**
+     * Restituisco un ITEM dalla cache, se non c'è lo carico dal proxy e lo salvo in cache
+     */
     async load(id: string): Promise<T | undefined> {
         let item = this.getItem(id)
         if (!item) {

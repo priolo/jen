@@ -1,8 +1,3 @@
-import { ProxyServer } from "../ProxyServer.js"
-import { ProxyClient } from "../ProxyClient.js"
-import { Envelope, Transport } from "../Transport.js"
-import { Message } from "../Message.js"
-import { Storage } from "../Storage.js"
 
 interface Item {
 	id: string

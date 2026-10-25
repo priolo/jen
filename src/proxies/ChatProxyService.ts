@@ -32,4 +32,14 @@ export class ChatProxyService extends ServiceBase {
 		)
 		return super.onInit()
 	}
+
+	public allUserChats(userId: number) {
+		return this.proxy.loadAll({ 
+			where: [
+				{ accountId: userId }, 
+				{ accountId: null }, 
+				{ users: { id: userId } }
+			] 
+		})
+	}
 }

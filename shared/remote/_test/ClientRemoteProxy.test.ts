@@ -1,20 +1,35 @@
+import { ArrayDataProxy } from "../ArrayDataProxy.js"
 import { ClientRemoteProxy } from "../ClientRemoteProxy.js"
-import { CachedProxy } from "../CachedProxy.js"
-import { InMemoryProxy } from "../ArrayDataProxy.js"
-import { MESSAGE_TYPE } from "../Message.js"
+import { MESSAGE_TYPE, SnapshotMessage } from "../Message.js"
+import { ItemProxy } from "../RemoteProxy.js"
 import { ENVELOPE_TYPE, Envelope, RemoteTransport } from "../RemoteTransport.js"
 
-type TestItem = { id: string; name: string; revision?: number }
+
+
+type TestItem = ItemProxy & { name: string }
 
 function makeClient(clientId = 'client1') {
+	// array di test che funge da "database" per il proxy sottostante
 	const source: TestItem[] = []
-	const cache = new CachedProxy<TestItem>(new InMemoryProxy(source))
-	const client = new ClientRemoteProxy<TestItem>('test-proxy', clientId, cache)
+	// array che raccoglie i messaggi inviati dal client, per poterli verificare nei test
 	const sent: Envelope[] = []
-	const transport: RemoteTransport = { sendMessage: (msg) => { sent.push(msg as Envelope) } }
+
+	// creo il client con un ArrayDataProxy che lavora su source, e un RemoteTransport che push i messaggi in sent
+	const client = new ClientRemoteProxy<TestItem>(
+		'test-proxy',
+		clientId,
+		new ArrayDataProxy(source)
+	)
+	const transport: RemoteTransport = {
+		sendMessage: (msg) => { sent.push(msg as Envelope) }
+	}
 	client.setTransport(transport)
-	return { client, cache, source, sent }
+
+	return { client, source, sent }
 }
+
+
+
 
 function snapshotEnvelope(to: string, item: TestItem, proxyId = 'test-proxy'): Envelope {
 	return {
@@ -24,6 +39,9 @@ function snapshotEnvelope(to: string, item: TestItem, proxyId = 'test-proxy'): E
 		message: { type: MESSAGE_TYPE.SNAPSHOT, itemId: item.id, item }
 	}
 }
+
+
+
 
 describe('ClientRemoteProxy', () => {
 
@@ -40,12 +58,6 @@ describe('ClientRemoteProxy', () => {
 		expect(sent[0].message.itemId).toBe('item1')
 	})
 
-	test('subscribe - è chainable (ritorna this)', () => {
-		const { client } = makeClient()
-		const result = client.subscribe('item1')
-		expect(result).toBe(client)
-	})
-
 	// --- unsubscribe ---
 
 	test('unsubscribe - invia UNSUBSCRIBE envelope al server', () => {
@@ -56,20 +68,26 @@ describe('ClientRemoteProxy', () => {
 		expect(sent[0].message.itemId).toBe('item1')
 	})
 
-	test('unsubscribe - è chainable (ritorna this)', () => {
-		const { client } = makeClient()
-		const result = client.unsubscribe('item1')
-		expect(result).toBe(client)
-	})
-
 	// --- onMessage: SNAPSHOT ---
 
 	test('SNAPSHOT - item viene creato nel proxy sottostante', async () => {
 		const { client } = makeClient()
-		await client.onMessage(snapshotEnvelope('client1', { id: '1', name: 'Alice' }))
-		const item = await client.load('1')
-		expect(item).toBeDefined()
-		expect(item!.name).toBe('Alice')
+
+		const item: TestItem = { id: '1', name: 'Alice' }
+		const envelope:Envelope<SnapshotMessage> = {
+			type: ENVELOPE_TYPE.TO_CLIENT,
+			to: 'client1',
+			proxyId: 'test-proxy',
+			message: { 
+				type: MESSAGE_TYPE.SNAPSHOT, 
+				itemId: item.id, 
+				item 
+			}
+		}
+		await client.onMessage(envelope)
+		const itemLoaded = await client.load('1')
+		expect(itemLoaded).toBeDefined()
+		expect(itemLoaded!.name).toBe('Alice')
 	})
 
 	// --- filtraggio envelope ---

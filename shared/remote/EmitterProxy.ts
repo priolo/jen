@@ -4,7 +4,9 @@ import { JsonCommand } from "../update.js"
 import { CrudProxy, ICrudProxy } from "./CrudProxy.js"
 
 
-
+/**
+ * Emette eventi quando vengono caricati, creati, aggiornati o cancellati degli ITEM
+ */
 export class EmitterProxy<T extends ItemProxy> extends CrudProxy<T> {
 
     constructor(
