@@ -1,14 +1,17 @@
+import { jest } from "@jest/globals"
 import { EmitterProxy } from "../EmitterProxy.js"
-import { InMemoryProxy } from "../ArrayDataProxy.js"
+import { ArrayDataProxy } from "../ArrayDataProxy.js"
 import { TYPE_JSON_COMMAND } from "../../update.js"
 
 type TestItem = { id: string; name: string; revision?: number }
 
 function makeProxy(source: TestItem[]) {
-	const proxy = new EmitterProxy<TestItem>(new InMemoryProxy(source))
+	const proxy = new EmitterProxy<TestItem>(new ArrayDataProxy(source))
 	const emit = jest.spyOn(proxy.emitter, 'emit')
 	return { proxy, emit }
 }
+
+const setName = (value: string) => [{ type: TYPE_JSON_COMMAND.SET, path: 'name', value }]
 
 describe('EmitterProxy', () => {
 
@@ -21,65 +24,69 @@ describe('EmitterProxy', () => {
 		]
 	})
 
-	// --- load ---
-
-	test('load - emette evento "load" con l\'item', async () => {
+	test('load - emette "load" con l\'item', async () => {
 		const { proxy, emit } = makeProxy(source)
 		const item = await proxy.load('1')
 		expect(emit).toHaveBeenCalledWith('load', item)
 	})
 
-	test('load - emette "load" anche se item non esiste (undefined)', async () => {
+	test('load - id inesistente: nessun evento', async () => {
 		const { proxy, emit } = makeProxy(source)
-		await proxy.load('999')
-		expect(emit).toHaveBeenCalledWith('load', undefined)
+		expect(await proxy.load('999')).toBeUndefined()
+		expect(emit).not.toHaveBeenCalled()
 	})
 
-	// --- loadAll ---
-
-	test('loadAll - emette evento "load-all" con l\'array di item', async () => {
+	test('loadAll - emette "load-all" con l\'array di item', async () => {
 		const { proxy, emit } = makeProxy(source)
 		const items = await proxy.loadAll()
+		expect(items).toHaveLength(2)
 		expect(emit).toHaveBeenCalledWith('load-all', items)
 	})
 
-	// --- create ---
-
-	test('create - emette evento "create" con l\'item salvato', async () => {
+	test('save - emette "set" con l\'item salvato', async () => {
 		const { proxy, emit } = makeProxy(source)
-		const item = await proxy.create({ id: '3', name: 'Charlie' })
-		expect(emit).toHaveBeenCalledWith('create', item)
+		const item = await proxy.save({ id: '3', name: 'Charlie' })
+		expect(emit).toHaveBeenCalledWith('set', item)
+		expect(source).toHaveLength(3)
 	})
 
-	// --- update ---
-
-	test('update - emette evento "update" con l\'item aggiornato', async () => {
+	test('update - emette "update" con l\'item aggiornato', async () => {
 		const { proxy, emit } = makeProxy(source)
-		const item = await proxy.update('1', [{ type: TYPE_JSON_COMMAND.SET, path: 'name', value: 'X' }])
+		const item = await proxy.update('1', setName('X'))
+		expect(item!.name).toBe('X')
 		expect(emit).toHaveBeenCalledWith('update', item)
 	})
 
-	test('update - emette "update" anche se item non esiste', async () => {
+	test('update - item inesistente: nessun evento', async () => {
 		const { proxy, emit } = makeProxy(source)
-		await proxy.update('999', [{ type: TYPE_JSON_COMMAND.SET, path: 'name', value: 'X' }])
-		expect(emit).toHaveBeenCalledWith('update', undefined)
+		expect(await proxy.update('999', setName('X'))).toBeUndefined()
+		expect(emit).not.toHaveBeenCalled()
 	})
 
-	// --- delete ---
-
-	test('delete - emette evento "delete" con l\'id', async () => {
+	test('delete - emette "delete" con l\'id', async () => {
 		const { proxy, emit } = makeProxy(source)
-		await proxy.delete('1')
+		expect(await proxy.delete('1')).toBe(true)
 		expect(emit).toHaveBeenCalledWith('delete', '1')
 	})
 
-	test('ogni operazione emette esattamente un evento', async () => {
+	test('delete - item inesistente: nessun evento', async () => {
 		const { proxy, emit } = makeProxy(source)
-		await proxy.load('1')
-		await proxy.loadAll()
-		await proxy.create({ id: '3', name: 'C' })
-		await proxy.update('1', [{ type: TYPE_JSON_COMMAND.SET, path: 'name', value: 'X' }])
-		await proxy.delete('2')
-		expect(emit).toHaveBeenCalledTimes(5)
+		expect(await proxy.delete('999')).toBe(false)
+		expect(emit).not.toHaveBeenCalled()
+	})
+
+	test('i dati non vengono alterati: tutto è delegato al proxy successivo', async () => {
+		const { proxy } = makeProxy(source)
+		expect(await proxy.load('1')).toEqual({ id: '1', name: 'Alice' })
+		await proxy.update('2', setName('B'))
+		expect(source[1].name).toBe('B')
+	})
+
+	test('i listener registrati su emitter ricevono gli eventi', async () => {
+		const { proxy } = makeProxy(source)
+		const received: any[] = []
+		proxy.emitter.on('set', (e: any) => received.push(e))
+		await proxy.save({ id: '3', name: 'C' })
+		expect(received).toHaveLength(1)
 	})
 })

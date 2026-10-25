@@ -42,8 +42,8 @@ export class ChatsWSService extends ws.route {
 			}
 		}
 
-		// this.chatsProxy = new ChatsProxy(REPO_PATHS.CHATS, transport)
-		// this.roomsProxy = new RoomsProxy(REPO_PATHS.ROOMS, transport)
+		this.chatsProxy = new ChatsProxy(REPO_PATHS.CHATS, transport)
+		this.roomsProxy = new RoomsProxy(REPO_PATHS.ROOMS, transport)
 		
 		this.chatMessages = new ChatsMessages(this)
 		this.chatSend = new ChatsSend(this)

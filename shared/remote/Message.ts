@@ -1,31 +1,31 @@
 import { JsonCommand } from "../update.js";
-import { ItemProxy } from "./RemoteProxy.js";
+import { ItemProxy } from "./CrudProxy.js";
 
 
 
 export enum MESSAGE_TYPE {
 
-	/** richiesta di aggiornamento di un ITEM */
+	/** richiesta di ricevere gli aggiornamenti di un ITEM (il server risponde con uno SNAPSHOT) */
 	SUBSCRIBE = "subscribe",
 	/** annullo la richiesta di aggiornamento di un ITEM */
 	UNSUBSCRIBE = "unsubscribe",
 
 	/** invio di un'istantanea di un ITEM */
 	SNAPSHOT = "snapshot",
-	/** */
+	/** riservato: elenco degli ITEM (non ancora gestito) */
 	INDEX = "index",
-	/** creazione/aggiornamento di un ITEM il server risponde con un messaggio di tipo SNAPSHOT  */
+	/** creazione/sostituzione di un ITEM. Il server notifica i LISTENER con un SAVE dell'ITEM salvato */
 	SAVE = "save",
 	/** aggiornamento parziale dell'ITEM */
 	UPDATE = "update",
-	/** eliminazione dell'ITEM all'intertno della callection */
+	/** eliminazione dell'ITEM */
 	DELETE = "delete",
 }
 
 
 
 export type Message = {
-	/** il tipo di ACTIN */
+	/** il tipo di messaggio */
 	type: MESSAGE_TYPE
 	/** identificativo dell'element */
 	itemId: string

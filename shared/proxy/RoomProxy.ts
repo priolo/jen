@@ -1,9 +1,9 @@
 import { RoomDTO } from "@shared/types/RoomDTO.js"
-import { ProxyServer } from "./ProxyServer.js";
+import { ServerRemoteProxy } from "../remote/ServerRemoteProxy.js";
 
 
 
-export class RoomsProxy extends ProxyServer<RoomDTO> {
+export class RoomsProxy extends ServerRemoteProxy<RoomDTO> {
 
 
 

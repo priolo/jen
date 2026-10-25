@@ -1,58 +1,65 @@
 import { applyJsonCommand, JsonCommand } from "@shared/update.js"
-import { CrudProxy, ICrudProxy } from "./CrudProxy.js"
-import { ItemProxy } from "@shared/remote/RemoteProxy.js"
+import { CrudProxy, ItemProxy } from "./CrudProxy.js"
 
 
 
 /**
- * Implementazione in memoria
- * Lavora direttamente su un array di oggetti passato nel costruttore.
+ * PROXY terminale: la "memoria interna" è un array di ITEM, non delega a nessun altro PROXY.
+ *
+ * L'array `source` contiene copie private degli ITEM e ogni lettura restituisce una copia:
+ * modificare un ITEM restituito non altera lo store (come farebbe un DB)
+ * e un PROXY a monte (es. `CachedProxy`) non condivide mai gli oggetti con questo.
  */
 export class ArrayDataProxy<T extends ItemProxy> extends CrudProxy<T> {
 
 	constructor(
-		protected source: T[],
-		protected proxy?: ICrudProxy<T>
+		protected source: T[] = [],
 	) {
-		super(proxy)
+		super()
 	}
 
 	getItem(id: string): T | undefined {
-		return this.source.find(item => item.id === id)
-	}
+		const item = this.source.find(item => item.id === id)
+		return item === undefined ? undefined : structuredClone(item)
+	} 
 
 	async load(id: string): Promise<T | undefined> {
 		return this.getItem(id)
 	}
 
+	/**
+	 * Il `filter` è un confronto di uguaglianza stretta sui campi di primo livello
+	 */
 	async loadAll(filter?: Partial<T>): Promise<T[]> {
-		if (!filter) return [...this.source]
-		return this.source.filter(item =>
-			Object.keys(filter).every(key => (item as any)[key] === (filter as any)[key])
-		)
+		const keys = filter ? Object.keys(filter) : []
+		return this.source
+			.filter(item => keys.every(key => (item as any)[key] === (filter as any)[key]))
+			.map(item => structuredClone(item))
 	}
 
+	/**
+	 * Upsert per `id`. Se l'ITEM non ha `id` ne viene generato uno (sull'ITEM ricevuto)
+	 */
 	async save(item: T): Promise<T> {
 		if (!item.id) item.id = crypto.randomUUID()
-		const index = this.source.findIndex(i => i.id == item.id)
-		if (index == -1) {
-			this.source.push(item)
-		} else {
-			this.source[index] = item
-		}
-		return item
+		const copy = structuredClone(item)
+		const index = this.source.findIndex(i => i.id === item.id)
+		if (index === -1) this.source.push(copy)
+		else this.source[index] = copy
+		return structuredClone(copy)
 	}
 
-	async update(id: string, commands: JsonCommand[]): Promise<T> {
+	async update(id: string, commands: JsonCommand[]): Promise<T | undefined> {
 		const item = this.source.find(item => item.id === id)
-		if (!item) return
+		if (!item) return undefined
 		for (const cmd of commands) applyJsonCommand(item, cmd)
-		return item
+		item.revision = (item.revision ?? 0) + 1
+		return structuredClone(item)
 	}
 
 	async delete(id: string): Promise<boolean> {
 		const index = this.source.findIndex(item => item.id === id)
-		if (index == -1) return false
+		if (index === -1) return false
 		this.source.splice(index, 1)
 		return true
 	}
