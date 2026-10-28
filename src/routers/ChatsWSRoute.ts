@@ -1,14 +1,17 @@
 import { REPO_PATHS } from "@/config.js"
 import { AccountDTOFromAccountRepo } from '@/repository/Account.js'
-import { ChatsContext } from "@/services/chats/ChatsContext.js"
-import { ChatsManager } from "@/services/chats/ChatsManager.js"
-import { ChatsMessages } from "@/services/chats/ChatsMessage.js"
-import { ChatsSend } from "@/services/chats/ChatsSend.js"
-import { ChatsProxy } from "@shared/proxy/ChatsProxy.js"
+// import { ChatsContext } from "@/services/chats/ChatsContext.js"
+// import { ChatsManager } from "@/services/chats/ChatsManager.js"
+// import { ChatsMessages } from "@/services/chats/ChatsMessage.js"
+// import { ChatsSend } from "@/services/chats/ChatsSend.js"
+// import { ChatsProxy } from "@shared/proxy/ChatsProxy.js"
 import { RoomsProxy } from "@shared/proxy/RoomProxy.js"
+import { ArrayDataProxy } from "@shared/remote/ArrayDataProxy.js"
+import { CachedProxy } from "@shared/remote/CachedProxy.js"
+import { Envelope, ENVELOPE_TYPE, RemoteTransport } from "@shared/remote/RemoteTransport.js"
 import { Bus, typeorm, ws } from "@priolo/julian"
 import { ACCOUNT_STATUS, AccountDTO } from '@shared/types/AccountDTO.js'
-import { Message } from "apache-arrow"
+import { RoomDTO } from "@shared/types/RoomDTO.js"
 
 
 
@@ -22,32 +25,30 @@ export type ChatsWSConf = Partial<ChatsWSService['stateDefault']>
  */
 export class ChatsWSService extends ws.route {
 
-	chatsProxy: ChatsProxy
+	// chatsProxy: ChatsProxy
 	roomsProxy: RoomsProxy
-	//chatManager: ChatsManager = new ChatsManager(this)
-	chatMessages: ChatsMessages
-	chatSend: ChatsSend
-	chatContext: ChatsContext
+	// chatMessages: ChatsMessages
+	// chatSend: ChatsSend
+	// chatContext: ChatsContext
 
 	constructor(name?: string, state?: any) {
 		super(name, state)
 
-		const transport = {
-			send: (listenerId: string, message: Message) => {
-				const clients = this.getClients()?.filter(c => c?.id == listenerId)
-				if (clients.length == 0) throw new Error(`Client not found: ${listenerId}`)
+		const transport: RemoteTransport = {
+			sendMessage: (envelope: Envelope) => {
+				const clients = this.getClients()?.filter(c => c?.id == envelope.to) ?? []
 				for (const client of clients) {
-					this.sendToClient(client, JSON.stringify(message))
+					this.sendToClient(client, JSON.stringify(envelope))
 				}
 			}
 		}
 
-		this.chatsProxy = new ChatsProxy(REPO_PATHS.CHATS, transport)
-		this.roomsProxy = new RoomsProxy(REPO_PATHS.ROOMS, transport)
-		
-		this.chatMessages = new ChatsMessages(this)
-		this.chatSend = new ChatsSend(this)
-		this.chatContext = new ChatsContext(this)
+		// la CHAT tra utenti è una ROOM (main room): solo in memoria
+		this.roomsProxy = new RoomsProxy(
+			REPO_PATHS.ROOMS,
+			new CachedProxy<RoomDTO>(new ArrayDataProxy<RoomDTO>()),
+			transport,
+		)
 	}
 
 
@@ -67,15 +68,12 @@ export class ChatsWSService extends ws.route {
 		const userId = client.jwtPayload?.id
 
 		// aggiorno i dati del ACCOUNT
-		let account = this.chatSend.getUserOnlineById(userId) as AccountDTO
-		if (!account) {
-			const accountRepo = await new Bus(this, REPO_PATHS.ACCOUNTS).dispatch({
-				type: typeorm.Actions.GET_BY_ID,
-				payload: userId
-			})
-			if (!accountRepo) throw new Error(`Account not found: ${userId}`)
-			account = AccountDTOFromAccountRepo(accountRepo)
-		}
+		const accountRepo = await new Bus(this, REPO_PATHS.ACCOUNTS).dispatch({
+			type: typeorm.Actions.GET_BY_ID,
+			payload: userId
+		})
+		if (!accountRepo) throw new Error(`Account not found: ${userId}`)
+		const account = AccountDTOFromAccountRepo(accountRepo)
 		client.jwtPayload = {
 			...client.jwtPayload,
 			...account,
@@ -94,8 +92,8 @@ export class ChatsWSService extends ws.route {
 			return super.onDisconnect(client)
 		}
 
-		// rimuovo il client da tutte le CHATs
-		this.chatsProxy.removeListenerInAllItems(client.id)
+		// rimuovo il client da tutte le ROOMs
+		this.roomsProxy.removeListenerInAllItems(client.id)
 
 		super.onDisconnect(client)
 	}
@@ -105,12 +103,23 @@ export class ChatsWSService extends ws.route {
 	 * [II] forse bisogna togliere gli await, ma per ora lascio così
 	 */
 	async onMessage(client: ws.IClient, message: string) {
-		const user = client?.jwtPayload as AccountDTO
-		let msg = JSON.parse(message)
+		let envelope: Envelope
+		try {
+			envelope = JSON.parse(message)
+		} catch {
+			return
+		}
+		if (!envelope?.message) return
 
-		//await this.chatMessages.onMessage(user, msg)
-		this.chatsProxy.onMessage(msg)
-		this.roomsProxy.onMessage(msg)
+		// il mittente è sempre il client della connessione (non fidarsi del payload)
+		envelope.type = ENVELOPE_TYPE.TO_SERVER
+		envelope.from = client.id
+
+		try {
+			await this.roomsProxy.onMessage(envelope)
+		} catch (error) {
+			console.error("ChatsWSService.onMessage", error)
+		}
 	}
 
 }
